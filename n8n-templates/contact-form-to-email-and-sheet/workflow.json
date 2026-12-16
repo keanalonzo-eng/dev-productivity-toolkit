@@ -1,0 +1,297 @@
+{
+  "name": "Website contact form to email and sheet",
+  "nodes": [
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000001",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        80
+      ],
+      "parameters": {
+        "content": "## Setup\n\nNo account and no API key is stored in this file.\n\n1. On the Gmail and Google Sheets nodes, connect your own accounts.\n2. In Normalize message, change notifyEmail from owner@example.com to the inbox that should receive the form.\n3. Create a spreadsheet tab named Leads with headers received_at, name, email, phone, message. Paste the spreadsheet id into Append lead row, replacing REPLACE_WITH_SPREADSHEET_ID.\n4. POST name, email, phone, and message to the webhook path contact-form. An HTML form can POST as normal form fields. JSON also works, under body.\n5. The thank-you page is sent only after the email and the sheet row both finish. If either node fails, the caller does not get that page. Run a test before you activate the workflow.",
+        "height": 420,
+        "width": 420
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000002",
+      "name": "Contact form webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        40,
+        300
+      ],
+      "webhookId": "c0ffee00-0000-4000-8000-000000000012",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contact-form",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000003",
+      "name": "Normalize message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c-name",
+              "name": "name",
+              "value": "={{ $json.body.name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c-email",
+              "name": "email",
+              "value": "={{ $json.body.email || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c-phone",
+              "name": "phone",
+              "value": "={{ $json.body.phone || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c-message",
+              "name": "message",
+              "value": "={{ $json.body.message || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c-notify",
+              "name": "notifyEmail",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "c-subject",
+              "name": "subject",
+              "value": "={{ 'New website message from ' + ($json.body.name || 'someone') }}",
+              "type": "string"
+            },
+            {
+              "id": "c-text",
+              "name": "text",
+              "value": "={{ 'Name: ' + ($json.body.name || '') + '\\n' + 'Email: ' + ($json.body.email || '') + '\\n' + 'Phone: ' + ($json.body.phone || '') + '\\n\\n' + ($json.body.message || '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000004",
+      "name": "Email the business",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        300
+      ],
+      "webhookId": "c0ffee00-0000-4000-8000-000000000014",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail (connect after import)"
+        }
+      },
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.notifyEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "={{ $json.email }}"
+        }
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000005",
+      "name": "Append lead row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": null,
+          "name": "Google Sheets (connect after import)"
+        }
+      },
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "received_at": "={{ $now.toISO() }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "message": "={{ $json.message }}"
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "schema": [
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000006",
+      "name": "Thank-you page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\"><title>Message received</title><body><p>Thanks. The form was received.</p></body></html>",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Contact form webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize message": {
+      "main": [
+        [
+          {
+            "node": "Email the business",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email the business": {
+      "main": [
+        [
+          {
+            "node": "Append lead row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append lead row": {
+      "main": [
+        [
+          {
+            "node": "Thank-you page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

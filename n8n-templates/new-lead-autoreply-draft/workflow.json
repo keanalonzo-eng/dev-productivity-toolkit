@@ -1,0 +1,197 @@
+{
+  "name": "New lead to Gmail draft",
+  "nodes": [
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000021",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        80
+      ],
+      "parameters": {
+        "content": "## Setup\n\nThis creates a Gmail draft. It does not send the email.\n\n1. Connect the Gmail node to your own account.\n2. Edit Business name. The default is Your Business Name.\n3. POST JSON to the webhook path new-lead with name, email, and message.\n4. Open Drafts in Gmail, read the text, edit it, and send it yourself.\n5. The webhook responds with JSON only after the draft has been created.",
+        "height": 420,
+        "width": 420
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000022",
+      "name": "New lead webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        40,
+        300
+      ],
+      "webhookId": "c0ffee00-0000-4000-8000-000000000032",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000023",
+      "name": "Business name",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l-business",
+              "name": "businessName",
+              "value": "Your Business Name",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000024",
+      "name": "Compose draft",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l-email",
+              "name": "email",
+              "value": "={{ $json.body.email || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "l-subject",
+              "name": "subject",
+              "value": "={{ 'Re: your message to ' + $json.businessName }}",
+              "type": "string"
+            },
+            {
+              "id": "l-body",
+              "name": "draftBody",
+              "value": "={{ 'Hi ' + ($json.body.name || '') + ',\\n\\n' + 'Thank you for writing to ' + $json.businessName + '. ' + 'I have your message and I will reply personally.\\n\\n' + 'Your note:\\n' + ($json.body.message || '') + '\\n\\n' + '\u2014 ' + $json.businessName }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000025",
+      "name": "Create Gmail draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "webhookId": "c0ffee00-0000-4000-8000-000000000035",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": null,
+          "name": "Gmail (connect after import)"
+        }
+      },
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.draftBody }}",
+        "options": {
+          "sendTo": "={{ $json.email }}"
+        }
+      }
+    },
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000026",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, draft: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "New lead webhook": {
+      "main": [
+        [
+          {
+            "node": "Business name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business name": {
+      "main": [
+        [
+          {
+            "node": "Compose draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose draft": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Gmail draft": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
